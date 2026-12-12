@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Unpack www.zip
+      - name: Unpack and Patch index.html for iOS
         run: |
           unzip -o www.zip
           mkdir -p www
@@ -21,6 +21,35 @@ jobs:
             mv index.html www/
           fi
 
+          python3 -c '
+          with open("www/index.html", "r", encoding="utf-8", errors="ignore") as f:
+              html = f.read()
+
+          shield = """<script>
+          // iOS WKWebView Crash & Memory Shield
+          window.Android = window.Android || new Proxy({}, { get: () => () => {} });
+          navigator.vibrate = () => false;
+          Element.prototype.requestFullscreen = () => Promise.resolve();
+          Element.prototype.webkitRequestFullscreen = () => {};
+          if (screen.orientation) { screen.orientation.lock = () => Promise.resolve(); }
+          window.addEventListener("error", e => e.preventDefault());
+          window.addEventListener("unhandledrejection", e => e.preventDefault());
+          </script>"""
+
+          if "<head>" in html:
+              html = html.replace("<head>", "<head>\n" + shield, 1)
+          else:
+              html = shield + "\n" + html
+
+          # Translate main login screen to English
+          html = html.replace("MASUKKAN NAMA PILOT", "ENTER PILOT NAME")
+          html = html.replace("NAMA KAMU", "YOUR NAME")
+          html = html.replace("Maksimal 14 huruf", "Max 14 characters")
+
+          with open("www/index.html", "w", encoding="utf-8") as f:
+              f.write(html)
+          '
+
       - name: Initialize Capacitor iOS Project
         run: |
           npm init -y
@@ -28,10 +57,17 @@ jobs:
           npx cap init "SkyJet" "com.custom.skyjet" --web-dir=www
           npx cap add ios
 
+      - name: Lock Landscape Orientation in Info.plist
+        run: |
+          /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationLandscapeLeft" ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:1 string UIInterfaceOrientationLandscapeRight" ios/App/App/Info.plist
+
       - name: Build Unsigned IPA
         run: |
           cd ios/App
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/App.app Payload/
           zip -r SkyJet.ipa Payload
