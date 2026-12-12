@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Unpack and Translate index.html for iOS
+      - name: Unpack and Patch index.html for iOS
         run: |
           unzip -o www.zip
           mkdir -p www
@@ -27,12 +27,21 @@ jobs:
           with open("www/index.html", "r", encoding="utf-8", errors="ignore") as f:
               html = f.read()
 
-          shield = """<script>
+          html = re.sub(r"<meta[^>]*name=[\"'\'']viewport[\"'\''][^>]*>", "", html, flags=re.IGNORECASE)
+
+          shield = """<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+          <style>
+            * { touch-action: manipulation !important; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+            html, body { overscroll-behavior: none; overflow: hidden; position: fixed; width: 100%; height: 100%; }
+          </style>
+          <script>
           window.Android = window.Android || new Proxy({}, { get: () => () => {} });
           navigator.vibrate = () => false;
           Element.prototype.requestFullscreen = () => Promise.resolve();
           Element.prototype.webkitRequestFullscreen = () => {};
           if (screen.orientation) { screen.orientation.lock = () => Promise.resolve(); }
+          document.addEventListener("gesturestart", e => e.preventDefault());
+          document.addEventListener("dblclick", e => e.preventDefault());
           window.addEventListener("error", e => e.preventDefault());
           window.addEventListener("unhandledrejection", e => e.preventDefault());
           </script>"""
@@ -41,106 +50,6 @@ jobs:
               html = html.replace("<head>", "<head>\n" + shield, 1)
           else:
               html = shield + "\n" + html
-
-          # Exact sentences and phrases from your screenshots
-          exact_phrases = {
-              "MASUKKAN NAMA PILOT": "ENTER PILOT NAME",
-              "NAMA KAMU": "YOUR NAME",
-              "Maksimal 14 huruf": "Max 14 characters",
-              "Simulasi: analog kiri/kanan = roll, belok harus ditarik (bawah). Klasik: cukup geser kiri/kanan, pesawat miring dan langsung belok; dilepas = sayap kembali rata.": "Simulation: left/right stick = roll, pitch back (down) to turn. Classic: simply swipe left/right to bank and turn immediately; release = wings auto-level.",
-              "Analog normal (atas = naik, bawah = turun)": "Normal stick (up = pitch up, down = pitch down)",
-              "Kalau tidak dicentang: gaya awal game (atas = turun, bawah = naik).": "If unchecked: inverted flight controls (up = dive, down = climb).",
-              "AoA > 35 derajat (tarik terus saat pelan): hidung menunjuk satu arah, pesawat meluncur ke arah lama, speed hilang, analog kiri/kanan memutar badan. Daya dorong putus -> jatuh bebas (spin ke arah mana pun). Post-stall HANYA bisa dimulai saat GAS di atas 50% dan": "AoA > 35 deg (pull hard at low speed): nose points one way while drifting, speed drops, left/right stick yaws/rolls. Cut throttle -> free fall / spin. Post-stall can ONLY be entered when THROTTLE is above 50% and",
-              "tanah = hancur dan respawn. Hanya berlaku saat kontrol manual.": "ground = crash and respawn. Only applies during manual control.",
-              "Sensitivitas analog": "Stick sensitivity",
-              "Zona mati analog": "Stick deadzone",
-              "Sensitivitas kamera (geser layar)": "Camera sensitivity (swipe screen)",
-              "— KAMERA HELI —": "— HELI CAMERA —",
-              "Jarak kamera (dekat ↔ jauh)": "Camera distance (near ↔ far)",
-              "Sudut awal kamera (rendah ↔ tinggi)": "Initial camera angle (low ↔ high)",
-              "Posisi kamera mengorbit heli. Geser layar atas/bawah = kamera": "Camera orbits the heli. Swipe screen up/down = camera",
-              "Heli ke kiri/kanan di layar": "Heli left/right offset on screen",
-              "Positif = heli tampak di sisi kiri layar.": "Positive = heli appears on the left side of the screen.",
-              "FOV (sudut pandang)": "FOV (field of view)",
-              "Hadap heli (hidung serong ke kanan)": "Heli yaw offset (nose angled right)",
-              "Hanya tampilan saat melayang; heli meluruskan diri saat maju.": "Visual only while hovering; heli straightens out when moving forward.",
-              "PRESET: REFERENSI (VIDEO MWT)": "PRESET: REFERENCE (MWT VIDEO)",
-              "PRESET: DI BELAKANG (LAMA)": "PRESET: BEHIND (CLASSIC)",
-              "Preset grafik": "Graphics preset",
-              "RENDAH (SEKARANG)": "LOW (CURRENT)",
-              "MODE HEMAT (ANTI-LAG)": "POWER SAVER MODE (ANTI-LAG)",
-              "Resolusi 70%, 30 FPS, awan sedikit, asap dikurangi.": "70% resolution, 30 FPS, few clouds, reduced smoke.",
-              "Kualitas resolusi": "Resolution quality",
-              "Turunkan kalau game lag. Gambar jadi sedikit buram tapi jauh lebih ringan.": "Lower this if the game lags. Image gets slightly softer but runs much smoother.",
-              "Batas FPS": "FPS limit",
-              "TANPA BATAS": "UNLIMITED",
-              "30 FPS menghemat baterai dan panas HP.": "30 FPS saves battery and reduces phone heat.",
-              "Tampilkan FPS": "Show FPS",
-              "Asap & jejak rudal": "Smoke & missile trails",
-              "Hemat = jejak asap dibuat lebih jarang.": "Low = smoke trails spawn less frequently.",
-              "Ukuran HUD": "HUD scale",
-              "Memperbesar / memperkecil panel HUD: radar, bar tim, kecepatan & ketinggian, daftar rudal, kompas.": "Enlarge / shrink HUD panels: radar, team bar, speed & altitude, missile list, compass.",
-              "Posisi HUD kiri ↔ kanan": "HUD position left ↔ right",
-              "Menggeser semua panel HUD ke kiri (-) atau kanan (+).": "Moves all HUD panels left (-) or right (+).",
-              "Posisi HUD atas ↔ bawah": "HUD position up ↔ down",
-              "Menggeser semua panel HUD ke atas (-) atau bawah (+).": "Moves all HUD panels up (-) or down (+).",
-              "Makin kecil, HUD makin transparan.": "Lower values make the HUD more transparent.",
-              "EDIT HUD (GESER · UKURAN · TRANSPARAN · SEMBUNYI)": "EDIT HUD (MOVE · SCALE · OPACITY · HIDE)",
-              "Berlaku untuk semua panel dan tombol. Seret kotak untuk memindah, ketuk kotak untuk mengatur ukuran, transparansi, atau menyembunyikannya, lalu tekan SELESAI. Paling pas dilakukan dari menu PAUSE di dalam game supaya hasilnya langsung terlihat.": "Applies to all panels and buttons. Drag boxes to move, tap a box to adjust scale, opacity, or visibility, then press DONE. Best done from the in-game PAUSE menu so changes are visible live.",
-              "Volume utama": "Master volume",
-              "Efek (tembakan, ledakan, bip)": "SFX (gunfire, explosions, beeps)",
-              "Suara mesin": "Engine sound",
-              "Suara mesin makin keras saat gas naik, dan makin tajam saat afterburner.": "Engine sound gets louder with throttle and sharper with afterburner.",
-              "Alarm peringatan rudal": "Missile warning alarm",
-              "Bip saat ada rudal musuh mengunci kamu.": "Beeps when an enemy missile locks onto you.",
-              "Getar saat terkena tembakan": "Vibrate when hit",
-              "Hanya di HP yang mendukung getar.": "Only on devices that support vibration.",
-              "Mode kontrol": "Control mode"
-          }
-
-          # Replace exact phrases first (longest to shortest)
-          for indo, eng in sorted(exact_phrases.items(), key=lambda x: -len(x[0])):
-              html = html.replace(indo, eng)
-
-          # Single-word & short UI labels (word-boundary safe)
-          word_map = {
-              "LOBI": "LOBBY",
-              "MULAI": "START",
-              "OPSI": "OPTIONS",
-              "PESAWAT": "AIRCRAFT",
-              "MASUK": "ENTER",
-              "KONTROL": "CONTROLS",
-              "GRAFIK": "GRAPHICS",
-              "BANTUAN": "HELP",
-              "TUTUP": "CLOSE",
-              "SIMULASI": "SIMULATION",
-              "KLASIK": "CLASSIC",
-              "SEDANG": "MEDIUM",
-              "TINGGI": "HIGH",
-              "RENDAH": "LOW",
-              "AWAN": "CLOUDS",
-              "MATI": "OFF",
-              "SEDIKIT": "FEW",
-              "BANYAK": "MANY",
-              "HEMAT": "LOW",
-              "SELESAI": "DONE",
-              "KEMBALI": "BACK",
-              "KELUAR": "EXIT",
-              "LANJUTKAN": "RESUME",
-              "ULANGI": "RESTART",
-              "PILIH": "SELECT",
-              "DIPILIH": "SELECTED",
-              "TERKUNCI": "LOCKED",
-              "BELI": "BUY",
-              "GRATIS": "FREE",
-              "MUSUH": "ENEMY",
-              "MENANG": "VICTORY",
-              "KALAH": "DEFEAT",
-              "MEMUAT": "LOADING"
-          }
-
-          for indo, eng in sorted(word_map.items(), key=lambda x: -len(x[0])):
-              html = re.sub(r"(?<![A-Za-z_])" + re.escape(indo) + r"(?![A-Za-z_])", eng, html)
 
           with open("www/index.html", "w", encoding="utf-8") as f:
               f.write(html)
