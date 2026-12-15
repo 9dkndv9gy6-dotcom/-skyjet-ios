@@ -1,0 +1,44 @@
+name: Build IPA
+on:
+  workflow_dispatch:
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack project
+        run: |
+          set -x
+          ls -la
+          Z=$(find . -name skygame-ios.zip -not -path "./build/*" | head -1)
+          test -n "$Z" || { echo "skygame-ios.zip was not found in the repository"; exit 1; }
+          mkdir build
+          unzip -q "$Z" -d build
+          ls -la build
+      - name: Compile
+        run: |
+          set -o pipefail
+          cd build
+          xcodebuild -version || true
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p Payload/SkyGame.app
+          xcrun swiftc main.swift -swift-version 5 -O -sdk "$SDK" -target arm64-apple-ios14.0 -o Payload/SkyGame.app/SkyGame 2>&1 | tee ../compile.log
+      - name: Package
+        run: |
+          cd build
+          APP=Payload/SkyGame.app
+          cp Info.plist Icon*.png "$APP/"
+          cp -R www "$APP/www"
+          zip -qry ../SkyJetPetakilan.ipa Payload
+          ls -la ..
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyJetPetakilan-ipa
+          path: SkyJetPetakilan.ipa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compile-log
+          path: compile.log
+          if-no-files-found: ignore
