@@ -42,36 +42,34 @@ jobs:
 
       - name: Extract game files
         run: |
-          if [ ! -f www.zip ]; then
-            echo "ERROR: www.zip not found in repository root"
+          if [ ! -f skygame-ios.zip ]; then
+            echo "ERROR: skygame-ios.zip not found!"
+            ls -la
             exit 1
           fi
 
-          mkdir -p www _web
-          unzip -o www.zip -d _web
+          mkdir extracted
+          unzip -o skygame-ios.zip -d extracted
 
-          if [ -f _web/index.html ]; then
-            cp -a _web/. www/
-          elif [ -f _web/www/index.html ]; then
-            cp -a _web/www/. www/
-          else
-            echo "ERROR: index.html not found in www.zip"
+          INDEX=$(find extracted -type f -name index.html -print -quit)
+
+          if [ -z "$INDEX" ]; then
+            echo "ERROR: index.html not found!"
             exit 1
           fi
+
+          mkdir -p www
+          cp -a "$(dirname "$INDEX")"/. www/
 
       - name: Verify game files
         run: |
           test -f www/index.html
-          echo "Game files found successfully!"
+          echo "Game files verified!"
 
       - name: Create Capacitor project
         run: |
           npm init -y
-
-          npm install \
-            @capacitor/core@7 \
-            @capacitor/cli@7 \
-            @capacitor/android@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
           cat > capacitor.config.json <<'EOF'
           {
