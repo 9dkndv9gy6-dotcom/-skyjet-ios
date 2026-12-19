@@ -45,12 +45,9 @@ Contributions are welcome—whether it's tuning flight physics, adding new aircr
 1. Fork the repository.
 2. Create a feature branch (`git checkout -b feature/your-feature`).
 3. Commit your changes (`git commit -m "Add your feature"`).
-4. Push to your branch (`git push origin feature/your-feature`) and open a Pull Request.
-
----
-
+4. Push to your branch (`git push origin feature/your-feature`) and open a 
 ## Credits & License
 
 * **Original Game:** Made by **NVM**
 * **iOS Port & Modifications:** Modified by **UNUU** (`9dkndv9gy6-dotcom`)
-* **License:** Add your chosen open-source license (e.g., `MIT` or `GPL-3.0`) in a `LICENSE` file at the root of the repo.
+* **License:** Released under the [MIT License](LICENSE).
